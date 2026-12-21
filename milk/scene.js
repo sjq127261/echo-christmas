@@ -59,14 +59,7 @@ const sprites=colors.map(col=>{const e=document.createElement('canvas');e.width=
 function glow(x,y,r,i,a){if(a<.01)return;if(gpu)return gpu.put(x,y,r*1.75,i,a*.62,1);g.globalAlpha=clamp(a);g.drawImage(sprites[i],x-r,y-r,2*r,2*r)}
 function dot(x,y,r,a,i){if(a<.01)return;if(gpu)return gpu.put(x,y,Math.max(.54,r*1.52),i,a*1.23,0);g.globalAlpha=clamp(a);g.fillStyle=colors[i];g.fillRect(x-r*.48,y-r*.56,r,r*1.15)}
 function star(x,y,r,a,i=0){if(gpu)return gpu.put(x,y,r*2,i,a,2);g.globalAlpha=clamp(a);g.fillStyle=colors[i];g.beginPath();g.moveTo(x,y-r);g.quadraticCurveTo(x+.46,y-.46,x+r*.72,y);g.quadraticCurveTo(x+.46,y+.46,x,y+r);g.quadraticCurveTo(x-.46,y+.46,x-r*.72,y);g.quadraticCurveTo(x-.46,y-.46,x,y-r);g.fill()}
-const tree=[],thread=[],sky=[],water=[],snow=[],echo=[],sparks=[],drops=[];
-for(let b=0;b<300;b++){
- let u=R()**.9,a=b*2.399963,y=-247+u*465,L=(7+151*u**.91)*(.69+R()*.39),sag=7+R()*32,curve=(R()-.5)*.69;
- for(let j=0;j<16;j++){
- let v=.1+.88*j/16,side=(j%2?1:-1)*(.1+R()*.23),n=2+Math.floor(R()*4);
- for(let m=0;m<n;m++){let q=R(),r=L*(v+q*.13),b=a+curve*v+side*q,f=R();tree.push({x:r*C(b),z:r*S(b),y:y+sag*v-12*v**3-10*q+(R()-.5)*3,s:.31+R()**2*1.14,i:f<.27?0:f<.46?1:f<.69?3:f<.83?2:f<.94?4:5,p:R()*T,v:.5+R()*1.5,j:R()})}
- }}
-for(let j=0;j<2200;j++){let u=R(),a=u*28.6,l=R()**3*11;thread.push({a:a+(R()-.5)*l*.018,r:13+153*u**.91+(R()-.5)*l,y:-239+u*457+7*S(a*1.72)+(R()-.5)*l,s:.28+R()**3*1.07,p:R()*T,u})}
+const sky=[],water=[],snow=[],echo=[],sparks=[],drops=[];
 for(let i=0;i<710;i++)sky.push({x:R(),y:R(),s:.2+R()**5*1.48,p:R()*T});
 for(let i=0;i<1400;i++)water.push({x:(R()-.5)*450,y:R()**1.8*146,s:.25+R()*2.7,p:R()*T});
 for(let i=0;i<230;i++)snow.push({x:R(),y:R(),s:.3+R()**2*1.4,v:R(),p:R()*T});
@@ -75,18 +68,18 @@ function trail(x,y,n){for(let j=0;j<n;j++){let a=R()*T,v=R()*(n>10?90:20);sparks
 const frogs=[],eggs=[],frog=new Image(),egg=new Image();
 frog.src='frog.png';egg.src='egg.png';
 let grabbed=null,spreadOut=false,grabAt=0,autoReturn=0,arm=true,swipe=0,downX=0,downY=0;
-for(let row=0;row<8;row++)for(let j=0;j<=row;j++){
- let x=(j-row/2)*46,y=-216+row*63;
- frogs.push({row,j,x,y,bx:x,by:y,id:frogs.length,p:R()*T,face:x>0?-1:1,size:88+row*.97,hidden:0,vx:0,vy:0,tilt:0})
+for(let row=0;row<6;row++)for(let j=0;j<2*row+1;j++){
+ const phase=j*T/(2*row+1)+row*.65;
+ frogs.push({row,j,phase,x:0,y:0,id:frogs.length,p:R()*T,face:j%2?1:-1,size:96,hidden:0,depth:0,tilt:0})
 }
 function nearest(p,range=90){
  let best=null,dist=range;
- for(let o of frogs){if(o.hidden)continue;let r=Math.hypot(o.x-p.x,(o.y-p.y)*.68);if(r<dist){best=o;dist=r}}
+ for(let o of frogs){if(o.hidden)continue;let r=Math.hypot(o.x-p.x,(o.y-p.y)*.68);r+=Math.max(0,-o.depth)*.1;if(r<dist){best=o;dist=r}}
  return best
 }
 function scatter(s){
  spreadOut=s;autoReturn=s?t+14:0;
- for(let o of frogs){o.vx+=s?o.bx*2:-o.x;o.vy+=s?o.by*1.1:-o.y}
+ if(!s)spin=.087;
  if(!s)for(let e of eggs)e.b=Math.min(e.b,t-2.5)
 }
 function grab(o){if(!o||grabbed)return;grabbed=o;grabAt=t;autoReturn=0;trail(o.x,o.y,12)}
@@ -113,20 +106,57 @@ function drawMilk(dt,W,H){
  g.save();g.globalAlpha=clamp(a);g.translate(x,y);g.rotate(rot);g.scale(dir,1);
  g.drawImage(im,-width/2,-height/2,width,height);g.restore()
  };
+ const depthOrder=[];
  for(let o of frogs){
- let id=o.id,s=spreadOut,dx=s?((id*13)%6-2.5)*Math.min(64,W/6.5)+8*S(o.p+t*1.4):o.bx+S(t*1.4+o.row)*3+swipe*(o.row+1)*.06,
- dy=s?(Math.floor((id*13%36)/6)-2.5)*Math.min(99,H/7)+11*C(t*1.8+o.p):o.by+S(t*2.3+o.p)*3.8+S(t*1.6-o.row*.58)*3;
+ const id=o.id,r=o.row,phase=angle+o.phase+.09*S(2.6*t-r*.82),rad=r*31.4;
+ const swing=.215*S(3.35*t-o.phase*2+r*.92)+.085*S(5.2*t+o.p)+.21*Math.tanh(spin*9);
+ const z=rad*C(phase),f=825/(825-z),bop=8*S(3.35*t+r*.85+2*o.phase)+4*C(4.8*t+o.p);
+ const bx=rad*S(phase)*f-32*S(swing),by=-213+r*79+z*.255+bop+3*C(2*swing);
+ let dx=bx+( ((id*13)%6-2.5)*Math.min(64,W/6.5)+11*S(o.p+t*1.7)-bx)*hold;
+ let dy=by+( (Math.floor((id*13%36)/6)-2.5)*Math.min(99,H/7)+13*C(t*2+o.p)-by)*hold;
+ o.depth=z*(1-hold);o.anchorX=dx;o.anchorY=dy;
  if(o===grabbed&&point){dx=point.x;dy=point.y-12}
- let m=o===grabbed?27:12,decay=Math.exp(-m*dt);
- o.vx+=(dx-o.x)*m*m*dt;o.vy+=(dy-o.y)*m*m*dt;
- o.vx*=decay;o.vy*=decay;o.x+=o.vx*dt;o.y+=o.vy*dt;
- o.tilt=.06*S(o.p+t*1.6)+Math.max(-.3,Math.min(.3,o.vx*.0014));
+ const ease=o===grabbed?1-Math.exp(-32*dt):1;
+ o.x+=(dx-o.x)*ease;o.y+=(dy-o.y)*ease;
+ o.tilt=swing+(o===grabbed?Math.tanh((o.x-dx)*.04)*.42:0);
+ o.size=((102+r*1.5)*f+hold*(75-(102+r*1.5)*f))*(o===near?1.09:1);
  if(o.hidden&&o.hidden<t)o.hidden=0;
- if(o===grabbed||o.hidden)continue;
- let size=(s?76:88+o.row*.97)*(near===o?1.16:1);
- o.size+=(size-o.size)*(1-Math.exp(-dt*11));
+ if(o!==grabbed&&!o.hidden)depthOrder.push(o)
+ }
+ depthOrder.sort((a,b)=>a.depth-b.depth||a.row-b.row);
+ if(hold<.95){
+ g.save();g.globalAlpha=(1-hold)*.24;
+ for(let o of depthOrder)if(o.row===5){let x=o.x,y=281+o.depth*.055;g.drawImage(sprites[1],x-48,y-7,96,14)}
+ g.restore()
+ }
+ if(hold<.96){
+ g.save();g.globalCompositeOperation='lighter';
+ for(let o of frogs){
+ if(o.row===0||o.hidden||o===grabbed)continue;
+ let b=frogs[o.j===o.row*2?o.row*o.row:o.id+1];
+ if(b===grabbed||b.hidden)continue;
+ let alpha=(1-hold)*(.51+(o.depth+b.depth)*.0015);
+ let x=o.x,y=o.y+o.size*.22,X=b.x,Y=b.y+b.size*.22;
+ g.strokeStyle='#ffdb84';g.lineWidth=.7;g.globalAlpha=alpha*.62;g.beginPath();g.moveTo(x,y);g.quadraticCurveTo((x+X)/2,(y+Y)/2+33,X,Y);g.stroke();
+ for(let n=1;n<=5;n++){
+ let u=n/6,xx=x+(X-x)*u,yy=y+(Y-y)*u+66*u*(1-u),s=1.4+.54*S(t*3+n+o.phase);
+ g.globalAlpha=alpha;g.drawImage(sprites[n===3?2:1],xx-9*s,yy-9*s,18*s,18*s);
+ g.fillStyle=n===3?'#ffa5b3':'#fff9bc';g.beginPath();g.arc(xx,yy,s,0,T);g.fill();
+ }
+ }
+ g.restore()
+ }
+ for(let o of depthOrder){
+ let z=o.depth,sz=o.size;
+ if(hold<.97){
+ g.save();g.globalAlpha=(1-hold)*(.34+.16*C(t*3+o.p));g.drawImage(sprites[1],o.x-sz*.83,o.y-sz*.83,sz*1.66,sz*1.66);g.restore()
+ }
  if(near===o){g.globalAlpha=.9;g.drawImage(sprites[1],o.x-77,o.y-77,154,154)}
- paint(frog,o.x,o.y,o.size,o.face,o.tilt,1)
+ paint(frog,o.x,o.y,sz,o.face,o.tilt,.98+Math.min(0,z)*.0027);
+ if(hold<.98){
+ let x=o.x+sz*.43*S(o.tilt),y=o.y-sz*.44*C(o.tilt)-5;
+ g.save();g.globalAlpha=(1-hold)*.82;g.drawImage(sprites[o.id%3?1:3],x-13,y-13,26,26);g.restore()
+ }
  }
  for(let i=eggs.length-1;i>=0;i--){
  let e=eggs[i],age=t-e.b;
@@ -149,8 +179,9 @@ function drawMilk(dt,W,H){
 function frame(ms){
  requestAnimationFrame(frame);if(ms-last<(gpu?8:15))return;
  const dt=Math.min(.06,(ms-last)/1000);last=ms;t+=dt;
- hold+=((palm||(spreadOut)?1:0)-hold)*(1-Math.exp(-dt*5.8));
- if(!tip&&!hand){angle+=dt*.175+spin;spin*=Math.exp(-dt*7)}
+ if(tip&&pending&&!rotateMode&&!grabbed&&t-pressed>.16)grab(pending);
+ hold+=((spreadOut?1:0)-hold)*(1-Math.exp(-dt*5.8));
+ if(!tip){angle+=dt*(.64+spin*55);spin*=Math.exp(-dt*2.65)}
  const A=C(angle),B=S(angle),K=k*zoom,W=w/K,H=h/K,pt=tip||hand;
  g.setTransform(K*d,0,0,K*d,w*d/2,h*d/2);g.globalAlpha=1;g.globalCompositeOperation='source-over';
  if(gpu){g.clearRect(-W,-H,W*2,H*2)}else{let bg=g.createRadialGradient(0,-35,0,0,0,Math.max(H*.68,410));bg.addColorStop(0,'#191328');bg.addColorStop(.5,'#0b0c1d');bg.addColorStop(1,'#02030a');g.fillStyle=bg;g.fillRect(-W,-H,W*2,H*2);g.globalCompositeOperation='lighter';}
@@ -161,19 +192,7 @@ function frame(ms){
  while(echo.length&&t-echo[0].t>5.5)echo.shift();
  for(let e of echo){let age=t-e.t;if(!e.sent&&age>1.25){e.sent=true;for(let j=0;j<42;j++)drops.push({x:(R()-.5)*280,y:40+R()*130,b:t+R()*.32,l:.48+R()*.44,p:R()*T})}
  for(let j=0;j<4;j++){let u=(age-1.8-j*.17)/2.6;if(u<=0||u>=1)continue;let r=180*Math.sqrt(u);for(let n=0;n<160;n++){let a=n*T/160;dot(e.x*.45+C(a)*r,260+S(a)*r*.13,.8,(1-u)*(.45+.22*S(n*9+t)),j%2?1:4)}}}
- for(let i=0;i<tree.length;i+=gpu?2:4){
- let o=tree[i],z=o.x*B+o.z*A,f=920/(920-z),x=(o.x*A-o.z*B)*f,y=o.y*(.99+.01*f)+z*.073,p=o.p+t*o.v,power=0,back=0;
- for(let e of echo){let age=t-e.t,u=(Math.sqrt((x-e.x)**2+(y-e.y)**2+z*z*.23)-age*273)/30,v=(y-250+(age-2.18)*215)/35;if(Math.abs(u)<3)power+=Math.exp(-u*u);if(age>2.15&&Math.abs(v)<3)back+=Math.exp(-v*v)}
- let spread=hold*(.3+o.j*.7);x+=spread*(x*.2+12*S(p*.55));y-=spread*(32+20*S(o.p+t*.4));
- if(pt){let dx=x-pt.x,dy=y-pt.y,l=dx*dx+dy*dy;if(l<5900){let q=(1-l/5900)**2;x+=q*(dy*.38+dx*.19);y+=q*(-dx*.38+dy*.19);power+=q*.8}}
- let s=o.s*(.88+.14*f)*(1+power*.6+back*.45),a=(.48+.32*S(p))*(.77+z*.0015)+power*.42+back*.46,ci=back>.4?1:power>.3?4:hold>.5&&o.j>.47?7:o.i;
- if(s>.94&&i%4===0)glow(x,y,s*5.7,ci,a*.36);dot(x,y,s,a,ci);
- if(i%151===0){let q=Math.max(0,S(p*1.7))**12;if(q>.05){glow(x,y,16,ci,q*.55);star(x,y,3+q*6,q*.9)}}
- if(i%(gpu?6:12)===0){let ry=255+(248-y)*.245,rx=x*.88+S(ry*.48+t*1.5+o.p)*4;if(gpu){gpu.put(rx,ry,1.1+o.s*2,ci,a*.24,3);continue}g.globalAlpha=Math.min(.5,a*.29);g.fillStyle=colors[ci];g.fillRect(rx,ry,1.1+o.s*2,.42)}
- }
- for(let o of thread){let a=o.a+angle+.12*S(t*.36),z=S(a)*o.r,x=C(a)*o.r*920/(920-z)*(1+hold*.14),y=o.y+z*.075-hold*24,q=Math.max(0,C((o.u*5-t*.34)*T))**10,b=(.52+.35*S(o.p+t)+q*.5)*(.78+z*.0014);dot(x,y,o.s*(1+q*.55),b,1);if(o.s>.88)glow(x,y,6+q*5,1,b*.65)}
- for(let j=0;j<19;j++){let u=.065+j*.049,a=u*28.6+angle+.12*S(t*.36),r=14+153*u**.91,z=S(a)*r,x=C(a)*r*920/(920-z),y=-239+u*457+7*S(u*28.6*1.72)+z*.075,q=.5+.5*C(j*.75-t*2.1);x=x*(1-hold)+hold*C(j*2.39996+t*.18)*(100+j*5.5);y=y*(1-hold)+hold*(-255+j*25+S(t*.6+j)*17);glow(x,y,15+q*11+hold*11,1,.45+q*.42);star(x,y,3.3+q*3.6+hold*2,.6+q*.39)}
- let top=-279-hold*26;glow(0,top,92,1,.46);glow(0,top,35,0,.94);star(0,top,22+3*S(t*1.7),.98);g.save();g.translate(0,top);g.rotate(.78+t*.035);star(0,0,11+S(t),.82);g.restore();
+ let top=-285-hold*26+S(3.35*t)*8;glow(0,top,92,1,.46);glow(0,top,35,0,.94);star(0,top,22+3*S(t*1.7),.98);g.save();g.translate(0,top);g.rotate(.78+t*.035);star(0,0,11+S(t),.82);g.restore();
  for(let o of snow){let u=(o.y+t*(.009+o.v*.025))%1,x=(o.x-.5)*W+S(o.p+u*9)*14,y=(u-.5)*H,a=.36*S(u*Math.PI)*(.74+.26*S(t*1.4+o.p));dot(x,y,o.s,a,3);if(o.s>1.3)glow(x,y,6,4,a*.38)}
  
  for(let i=drops.length-1;i>=0;i--){let o=drops[i],u=(t-o.b)/o.l;if(u<0)continue;if(u>1){drops.splice(i,1);continue}let x=o.x+S(o.p+u*3)*7,y=o.y+(255-o.y)*u*u;glow(x,y,8,1,.55);star(x,y,2.4,.8)}

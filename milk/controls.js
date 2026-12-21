@@ -1,6 +1,6 @@
 'use strict';
 const fingers=new Map(),panel=$('#panel'),toggle=$('#toggle'),label=$('span'),msg=$('#msg'),video=$('video');
-let scaleStart=1,fade,timer,session=0,stream=null,engine=null,ready=null,loading=false,closed=false,lastX=null,opened=0,seen=0;
+let pending=null,rotateMode=false,scaleStart=1,fade,timer,session=0,stream=null,engine=null,ready=null,loading=false,closed=false,lastX=null,opened=0,seen=0;
 function quiet(){clearTimeout(fade);toggle.classList.remove('quiet');fade=setTimeout(()=>{if(!air&&!loading&&panel.hidden)toggle.classList.add('quiet')},3500)}
 function say(s,ms=3600){clearTimeout(timer);msg.textContent=s;if(ms)timer=setTimeout(()=>msg.textContent='',ms)}
 quiet();
@@ -8,23 +8,26 @@ const local=e=>({x:(e.clientX-w/2)/k,y:(e.clientY-h/2)/k});
 c.onpointerdown=e=>{
  panel.hidden=true;quiet();c.setPointerCapture(e.pointerId);
  fingers.set(e.pointerId,local(e));
- if(fingers.size>1){if(grabbed)split();else scatter(true);moved=99;return}
+ if(fingers.size>1){pending=null;if(grabbed)split();else scatter(true);moved=99;return}
  tip=local(e);downX=tip.x;downY=tip.y;moved=0;pressed=t;
- let o=nearest(tip,32);if(o)grab(o)
+ pending=nearest(tip,35);rotateMode=false;spin=0;if(spreadOut&&pending)grab(pending)
 };
 c.onpointermove=e=>{
  if(!fingers.has(e.pointerId))return;
  let p=local(e);fingers.set(e.pointerId,p);if(fingers.size!==1)return;
- tip=p;moved=Math.max(moved,Math.hypot(p.x-downX,p.y-downY));
- if(!grabbed&&moved>26){scatter(true);swipe=p.x-downX}
+ const delta=p.x-tip.x;tip=p;moved=Math.max(moved,Math.hypot(p.x-downX,p.y-downY));
+ if(!grabbed&&moved>6){
+ if(!rotateMode&&pending&&Math.abs(p.y-downY)>Math.abs(p.x-downX))grab(pending);
+ else{rotateMode=true;angle+=delta*.016;spin=Math.max(-.16,Math.min(.16,delta*.012))}
+ }
  if(moved>5)trail(p.x,p.y,2)
 };
 function end(e){
  if(!fingers.delete(e.pointerId))return;
  if(!fingers.size){
- if(e.type==='pointerup'){if(grabbed)split();else if(moved<8){scatter(!spreadOut);awaken(downX,downY)}}
+ if(e.type==='pointerup'){if(!grabbed&&pending&&moved<7&&!rotateMode)grab(pending);if(grabbed)split();else if(moved<8&&!rotateMode){scatter(!spreadOut);awaken(downX,downY)}}
  else grabbed=null;
- pressed=Infinity;tip=null;moved=0}
+ pending=null;rotateMode=false;pressed=Infinity;tip=null;moved=0}
 }
 c.onpointerup=c.onpointercancel=c.onlostpointercapture=end;
 function clearHand(){if(!tip)grabbed=null;palm=false;hand=null;lastX=null;opened=0;closed=false;arm=true}
@@ -37,7 +40,7 @@ function detect(res){
  let ratio=video.videoWidth/video.videoHeight||1,dist=(i,j)=>Math.hypot((p[i].x-p[j].x)*ratio,p[i].y-p[j].y);
  let size=Math.max(.001,dist(5,17)),pinch=dist(4,8)/size;
  let cx=1-(p[5].x+p[17].x)*.5;
- if(lastX!==null&&!tip)angle+=Math.max(-.3,Math.min(.3,(cx-lastX)*5));
+ if(lastX!==null&&!tip&&!grabbed){let step=Math.max(-.55,Math.min(.55,(cx-lastX)*8));angle+=step;spin=step*.08}
  lastX=cx;
  let x=(.5-clamp((p[8].x-.14)/.72))*w/k,y=(clamp((p[8].y-.12)/.76)-.5)*h/k;
  if(!hand)hand={x,y};
