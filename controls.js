@@ -38,11 +38,11 @@ function detect(res){
  lastX=cx;
  let x=(.5-p[8].x)*w/(k*zoom),y=(p[8].y-.5)*h/(k*zoom);
  if(!hand)hand={x,y};
- hand.x+=(x-hand.x)*.54;hand.y+=(y-hand.y)*.54;
+ hand.x+=(x-hand.x)*.81;hand.y+=(y-hand.y)*.81;
  if(pinch<.33&&!closed){closed=true;awaken(hand.x,hand.y)}
  if(pinch>.56)closed=false;
  const wide=[8,12,16,20].every(i=>dist(i,0)>dist(i-2,0)*1.12)&&dist(4,5)>size*.44&&pinch>.8;
- opened=wide?opened+1:0;palm=opened>=3;
+ opened=wide?opened+1:0;palm=opened>=2;
 }
 function stop(s=''){
  ++session;loading=air=false;clearHand();stream?.getTracks().forEach(v=>v.stop());stream=null;video.srcObject=null;
@@ -65,18 +65,19 @@ $('#go').onclick=async()=>{
  if(!navigator.mediaDevices?.getUserMedia){stop('请用手机系统浏览器打开，或直接触屏玩');return}
  const id=++session;loading=true;toggle.classList.add('on');label.textContent='取消';say('请允许使用前置镜头',0);
  try{
- const v=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:'user',width:{ideal:480},height:{ideal:360},frameRate:{ideal:20}}});
+ const v=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:'user',width:{ideal:320},height:{ideal:240},frameRate:{ideal:30}}});
  if(id!==session){v.getTracks().forEach(t=>t.stop());return}
  stream=v;video.srcObject=v;await video.play();if(id!==session)return;
  say('正在准备手势识别…',0);await init();if(id!==session)return;
  loading=false;air=true;label.textContent='关闭镜头';say('手掌朝向镜头 · 露出整只手');
- let prev=0;
+ let prev=-100,stamp=-1;
  async function scan(now){
  if(id!==session||!air)return;
- if(now-prev>72&&video.readyState>=2){prev=now;try{await engine.send({image:video})}catch(e){if(id===session)stop('识别暂不可用，镜头已关，可直接触屏玩');return}}
- if(id===session)requestAnimationFrame(scan)
+ if(now-prev>=32&&video.readyState>=2&&video.currentTime!==stamp){prev=now;stamp=video.currentTime;try{await engine.send({image:video})}catch(e){if(id===session)stop('识别暂不可用，镜头已关，可直接触屏玩');return}}
+ if(id===session)nextScan()
  }
- requestAnimationFrame(scan)
+ function nextScan(){if(video.requestVideoFrameCallback)video.requestVideoFrameCallback(scan);else requestAnimationFrame(scan)}
+ nextScan()
  }catch(e){if(id===session)stop(e.name==='NotAllowedError'?'镜头未获授权，请检查浏览器权限，或直接触屏玩':'镜头或识别模型未能启动，可直接触屏玩')}
 };
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});
